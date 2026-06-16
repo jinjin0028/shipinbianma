@@ -1,0 +1,72 @@
+name: Auto Tag on Push
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  auto-tag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Generate next tag
+        id: tag
+        run: |
+          DATE=$(date -u +%Y.%m.%d)
+          PREFIX="v${DATE}-"
+          LAST=$(git tag -l "${PREFIX}*" | sort -V | tail -n 1)
+          if [ -z "$LAST" ]; then
+            NEXT="${PREFIX}001"
+          else
+            NUM=${LAST##*-}
+            NEXT=$(printf "%s%03d" "$PREFIX" $((10#$NUM + 1)))
+          fi
+          echo "tag=$NEXT" >> "$GITHUB_OUTPUT"
+          echo "Next tag: $NEXT"
+
+      - name: Create and push tag
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "Auto release $TAG
+
+          Branch: ${{ github.ref_name }}
+          Commit: ${{ github.sha }}
+          Author: ${{ github.actor }}
+          Message: ${{ github.event.head_commit.message }}"
+          git push origin "$TAG"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          gh release create "$TAG" \
+            --title "$TAG" \
+            --notes "## 自动版本 $TAG
+
+          - **时间(UTC)**: $(date -u +%Y-%m-%dT%H:%M:%SZ)
+          - **分支**: ${{ github.ref_name }}
+          - **提交**: [\`${{ github.sha }}\`](${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }})
+          - **推送者**: @${{ github.actor }}
+
+          ### 提交说明
+          \`\`\`
+          ${{ github.event.head_commit.message }}
+          \`\`\`
+
+          ### 回滚到此版本
+          \`\`\`bash
+          git fetch --tags
+          git checkout $TAG
+          \`\`\`"

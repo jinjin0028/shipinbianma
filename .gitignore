@@ -1,0 +1,21 @@
+llm_video_config.local.json
+llm_outputs/
+__pycache__/
+.env
+AccessKey.csv
+url.md
+.ipynb_checkpoints/
+
+# 大体积媒体与研究数据（保留在本地/OSS）
+*.MP4
+*.mp4
+*.jpg
+*.jpeg
+*.png
+*.csv
+
+# 本地切片输出目录中的解析结果
+视频转url/**/3014_*
+视频转url/**/3015_*
+视频转url/**/3016_*
+视频转url/**/3017_*
